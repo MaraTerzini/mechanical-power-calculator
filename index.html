@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mechanical Power Calculator</title>
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #EFE7DA;
+  margin: 0;
+  padding: 30px;
+}
+
+.container {
+  max-width: 1150px;
+  margin: auto;
+}
+
+.card {
+  background: white;
+  border-radius: 14px;
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+}
+
+h1, h2 {
+  color: #0F4649;
+}
+
+.section-subtitle {
+  font-size: 1.2em;
+  font-weight: normal;
+  color: #555;
+  margin-top: -10px;
+  margin-bottom: 20px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 18px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  font-weight: bold;
+}
+
+.label-text {
+  min-height: 3em;
+  margin-bottom: 6px;
+}
+
+input {
+  padding: 10px;
+  font-size: 16px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+}
+
+input:disabled {
+  background: #eeeeee;
+  color: #666;
+  border-color: #d0d0d0;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+button {
+  margin-top: 22px;
+  background: #0F4649;
+  color: white;
+  border: none;
+  padding: 14px 24px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #187276;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.secondary-button {
+  background: #476466;
+}
+
+.secondary-button:hover {
+  background: #5C7E80;
+}
+
+button:disabled {
+  background: #9AA8A9;
+  cursor: wait;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.result-box {
+  background: #F5FDFD;
+  border-left: 5px solid #0F4649;
+  padding: 15px;
+  border-radius: 8px;
+}
+
+.result-title {
+  font-weight: bold;
+}
+
+.result-value {
+  font-size: 24px;
+  color: #0F4649;
+  margin-top: 6px;
+}
+
+#pvChart {
+  width: 100%;
+  height: 620px;
+}
+
+#mpPieChart {
+  width: 100%;
+  height: 460px;
+}
+
+.note {
+  font-size: 18px;
+  color: #555;
+}
+
+.credits {
+  text-align: center;
+  font-size: 15px;
+  color: #555;
+}
+
+.credits h2 {
+  margin-bottom: 20px;
+}
+
+.credits p {
+  margin: 8px 0;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="card">
+    <h1>Mechanical Power Calculator</h1>
+    <div class="button-row">
+      <button onclick="switchMode()" id="modeButton">
+        Switch to pressure-controlled ventilation
+      </button>
+      <button onclick="generateReport()" id="reportButton" class="secondary-button">
+        Generate report
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="inputTitle">Input parameters</h2>
+	<div class="section-subtitle" id="inputSubtitle">
+		Volume-controlled ventilation
+	</div>
+
+    <div class="grid" id="inputGrid"></div>
+
+    <button onclick="calcola()">Calculate</button>
+
+    <p class="note" id="inputNote"></p>
+  </div>
+
+  <div class="card">
+    <h2 id="resultsTitle">Results</h2>
+	<div class="section-subtitle" id="resultsSubtitle">
+		Volume-controlled ventilation
+	</div>
+
+    <div class="result-grid" id="resultsGrid"></div>
+  </div>
+
+  <div class="card">
+    <h2>Pressure–volume representation</h2>
+    <div id="pvChart"></div>
+  </div>
+
+  <div class="card">
+    <h2>Mechanical power components</h2>
+    <div class="section-subtitle">Percentage of total mechanical power</div>
+    <div id="mpPieChart"></div>
+  </div>
+  
+  <div class="card credits">
+	  <h2>Credits</h2>
+
+	  <p>
+		Mechanical Power Calculator
+	  </p>
+
+	  <p>
+		Developed by <strong>Andrea Formaggio [1,2], Mara Terzini [1,2], Alberto L. Audenino [1,2], Francesca Collino [3]</strong>
+	  </p>
+
+	  <p>
+		[1] Department of Mechanical and Aerospace Engineering, Politecnico di Torino, Turin (Italy) <br>
+		[2] Polito<sup>BIO</sup>Med Lab, Politecnico di Torino, Turin (Italy) <br>
+		[3] Department of Surgical Sciences, University of Turin, Turin (Italy)
+	  </p>
+
+	  <p>
+		Version 1.0 – June 2026
+	  </p>
+	</div>
+
+</div>
+
+<script>
+let ventilationMode = "vcv";
+
+const vcvInputsHTML = `
+  <label>
+	<span class="label-text">
+    Respiratory rate, <br>RR (breaths / min)
+	</span>
+    <input type="number" id="RR" value="25" step="0.1">
+  </label>
+
+  <label>
+	<span class="label-text">
+    Tidal volume,<br> VT (mL)
+	</span>
+    <input type="number" id="VT" value="400" step="0.1">
+  </label>
+
+  <label>
+    <span class="label-text">
+    PEEP (cmH₂O)
+	</span>
+    <input type="number" id="PEEP" value="10" step="0.1">
+  </label>
+
+  <label>
+	<span class="label-text">
+    Plateau pressure, <br>Pplat (cmH₂O)
+	</span>
+    <input type="number" id="Pplat_input" value="23.33" step="0.1">
+  </label>
+
+  <label>
+    <span class="label-text">
+    Inspiratory-to-expiratory ratio, <br>I:E (e.g., 1:2 = 0.5)
+	</span>
+    <input type="number" id="IERatio" value="0.5" step="0.01">
+  </label>
+
+  <label>
+    <span class="label-text">
+    Peak pressure, <br>Ppeak (cmH₂O)
+	</span>
+    <input type="number" id="Ppeak_input" value="28.33" step="0.1">
+  </label>
+`;
+
+const pcvInputsHTML = `
+  <label>
+  	<span class="label-text">
+    Respiratory rate, <br>RR (breaths / min)
+	</span>
+    <input type="number" id="RR" value="25" step="0.1">
+  </label>
+
+  <label>
+  	<span class="label-text">
+    Inspiratory pressure, <br>Pinsp (cmH₂O)
+	</span>
+    <input type="number" id="Pinsp" value="14.33" step="0.01">
+  </label>
+
+  <label>
+  	<span class="label-text">
+    Plateau pressure, <br>Pplat (cmH₂O)
+	</span>
+    <input type="number" id="Pplat_input" value="23.33" step="0.01">
+  </label>
+
+  <label>
+  	<span class="label-text">
+    PEEP (cmH₂O)
+	</span>
+    <input type="number" id="PEEP" value="10" step="0.1">
+  </label>
+
+  <label>
+  	<span class="label-text">
+    Tidal volume,<br> VT (mL)
+	</span>
+    <input type="number" id="VT" value="400" step="0.1">
+  </label>
+
+  <label>
+  	<span class="label-text">
+    Inspiratory-to-expiratory ratio, <br>I:E (e.g., 1:2 = 0.5)
+	</span>
+    <input type="number" id="IERatio" value="0.5" step="0.01">
+  </label>
+`;
+
+const vcvResultsHTML = `
+  <div class="result-box">
+    <div class="result-title">Static elastic component</div>
+    <div class="result-value" id="mpStatica">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Dynamic elastic component</div>
+    <div class="result-value" id="mpElastica">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Resistive component</div>
+    <div class="result-value" id="mpResistiva_vcv">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Total mechanical power</div>
+    <div class="result-value" id="mpTotale">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Compliance, C</div>
+    <div class="result-value" id="C_result">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Airway resistance, Raw</div>
+    <div class="result-value" id="Raw_result">-</div>
+  </div>
+`;
+
+const pcvResultsHTML = `
+  <div class="result-box">
+    <div class="result-title">Static elastic component</div>
+    <div class="result-value" id="mpStatica">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Dynamic elastic component</div>
+    <div class="result-value" id="mpElastica">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Resistive component</div>
+    <div class="result-value" id="mpResistiva_pcv">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Total mechanical power</div>
+    <div class="result-value" id="mpTotale">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Compliance, C</div>
+    <div class="result-value" id="C_result">-</div>
+  </div>
+
+  <div class="result-box">
+    <div class="result-title">Peak pressure, Ppeak</div>
+    <div class="result-value" id="Ppeak">-</div>
+  </div>
+`;
+
+function switchMode() {
+  ventilationMode = ventilationMode === "vcv" ? "pcv" : "vcv";
+  renderMode();
+  calcola();
+}
+
+function renderMode() {
+  const isVCV = ventilationMode === "vcv";
+
+  document.getElementById("modeButton").innerHTML = isVCV
+    ? "Switch to pressure-controlled ventilation"
+    : "Switch to volume-controlled ventilation";
+
+  document.getElementById("inputTitle").innerHTML = isVCV
+    ? "Input parameters"
+    : "Input parameters";
+
+  document.getElementById("resultsTitle").innerHTML = isVCV
+    ? "Results"
+    : "Results";
+	
+  document.getElementById("inputSubtitle").innerHTML = isVCV
+	? "Volume-controlled ventilation"
+	: "Pressure-controlled ventilation";
+
+  document.getElementById("resultsSubtitle").innerHTML = isVCV
+	? "Volume-controlled ventilation"
+	: "Pressure-controlled ventilation";
+
+  document.getElementById("inputGrid").innerHTML = isVCV ? vcvInputsHTML : pcvInputsHTML;
+  document.getElementById("resultsGrid").innerHTML = isVCV ? vcvResultsHTML : pcvResultsHTML;
+  document.getElementById("inputNote").innerHTML = isVCV
+    ? "Note: enter I:E as a numeric ratio. Examples: 1:2 = 0.5, 1:1 = 1, 1:3 = 0.333. Pplat must be greater than PEEP; Ppeak must be greater than or equal to Pplat."
+    : "Note: enter I:E as a numeric ratio. Examples: 1:2 = 0.5, 1:1 = 1, 1:3 = 0.333. Compliance is calculated as VT / (Pplat - PEEP).";
+}
+
+function readNumericInput(id) {
+  return parseFloat(document.getElementById(id).value);
+}
+
+function validateInputs(values) {
+  return values.every(v => !isNaN(v) && v >= 0);
+}
+
+function calcola() {
+  if (ventilationMode === "vcv") {
+    return calcolaVCV();
+  }
+
+  return calcolaPCV();
+}
+
+function calcolaVCV() {
+  const RR = readNumericInput("RR");
+  const VT = readNumericInput("VT");
+  const PEEP = readNumericInput("PEEP");
+  const Pplat = readNumericInput("Pplat_input");
+  const IERatio = readNumericInput("IERatio");
+  const Ppeak = readNumericInput("Ppeak_input");
+
+  if (
+    !validateInputs([RR, VT, PEEP, Pplat, IERatio, Ppeak]) ||
+    RR === 0 ||
+    VT === 0 ||
+    IERatio === 0 ||
+    Pplat <= PEEP ||
+    Ppeak < Pplat
+  ) {
+    alert("Please enter valid numeric values. RR, VT and I:E must be greater than zero; Pplat must be greater than PEEP; Ppeak must be greater than or equal to Pplat.");
+    return false;
+  }
+
+  const Ttot = 60 / RR;
+  const Tinsp = Ttot * (IERatio / (1 + IERatio));
+  const flow = VT / 1000 / Tinsp;
+
+  const Palv = Pplat - PEEP;
+  const C_ml = VT / Palv;
+  const FRC = PEEP * C_ml / 1000;
+  const Vtot = VT / 1000 + FRC;
+
+  const Pres = Ppeak - Pplat;
+  const Raw = Pres / flow;
+
+const mpStatica = RR * (0.098 * PEEP * VT / 1000);
+  const mpElastica = RR * (0.098 * 0.5 * (C_ml / 1000) * Math.pow(Palv, 2));
+  const mpResistiva_vcv = RR * (0.098 * Raw * Math.pow((VT / 1000), 2) * (RR / 60) * (1 + IERatio) / IERatio);
+  const mpTotale = mpStatica + mpElastica + mpResistiva_vcv;
+
+  document.getElementById("mpStatica").innerHTML = mpStatica.toFixed(2) + " J/min";
+  document.getElementById("mpElastica").innerHTML = mpElastica.toFixed(2) + " J/min";
+  document.getElementById("mpResistiva_vcv").innerHTML = mpResistiva_vcv.toFixed(2) + " J/min";
+  document.getElementById("mpTotale").innerHTML = mpTotale.toFixed(2) + " J/min";
+  document.getElementById("C_result").innerHTML = C_ml.toFixed(2) + " mL/cmH₂O";
+  document.getElementById("Raw_result").innerHTML = Raw.toFixed(2) + " cmH₂O s/L";
+
+  disegnaGraficoVCV(PEEP, FRC, Vtot, Pplat, Ppeak, C_ml);
+  disegnaGraficoTorta(mpStatica, mpElastica, mpResistiva_vcv);
+  return true;
+}
+
+function calcolaPCV() {
+  const RR = readNumericInput("RR");
+  const Pinsp = readNumericInput("Pinsp");
+  const Pplat = readNumericInput("Pplat_input");
+  const PEEP = readNumericInput("PEEP");
+  const VT = readNumericInput("VT");
+  const IERatio = readNumericInput("IERatio");
+
+  const Ppeak = PEEP + Pinsp;
+
+  if (
+    !validateInputs([RR, Pinsp, Pplat, PEEP, VT, IERatio]) ||
+    RR === 0 ||
+    VT === 0 ||
+    IERatio === 0 ||
+    Pplat <= PEEP ||
+    Ppeak < Pplat
+  ) {
+    alert("Please enter valid numeric values. RR, VT and I:E must be greater than zero; Pplat must be greater than PEEP; PEEP + Pinsp must be greater than or equal to Pplat.");
+    return false;
+  }
+
+  const VT_L = VT / 1000;
+  const Palv = Pplat - PEEP;
+  const C_ml = VT / Palv;
+  const FRC = PEEP * C_ml / 1000;
+  const Vtot = VT_L + FRC;
+
+  const mpStatica = RR * (0.098 * PEEP * VT_L);
+  const mpElastica = RR * (0.098 * 0.5 * (C_ml / 1000) * Math.pow(Palv, 2));
+  const mpResistiva_pcv = RR * (0.098 * ((Ppeak - Pplat) * VT_L)) + mpElastica;
+  const mpTotale = mpStatica + mpElastica + mpResistiva_pcv;
+
+  document.getElementById("mpStatica").innerHTML = mpStatica.toFixed(2) + " J/min";
+  document.getElementById("mpElastica").innerHTML = mpElastica.toFixed(2) + " J/min";
+  document.getElementById("mpResistiva_pcv").innerHTML = mpResistiva_pcv.toFixed(2) + " J/min";
+  document.getElementById("mpTotale").innerHTML = mpTotale.toFixed(2) + " J/min";
+  document.getElementById("C_result").innerHTML = C_ml.toFixed(2) + " mL/cmH₂O";
+  document.getElementById("Ppeak").innerHTML = Ppeak.toFixed(2) + " cmH₂O";
+
+  disegnaGraficoPCV(PEEP, FRC, Vtot, Pplat, Pinsp, C_ml);
+  disegnaGraficoTorta(mpStatica, mpElastica, mpResistiva_pcv);
+  return true;
+}
+
+function disegnaGraficoTorta(mpStatica, mpElastica, mpResistiva) {
+  const labels = [
+    "Static elastic component",
+    "Dynamic elastic component",
+    "Resistive component"
+  ];
+  const values = [mpStatica, mpElastica, mpResistiva];
+  const colors = [
+    "rgba(42, 145, 70, 0.85)",
+    "rgba(70, 130, 195, 0.85)",
+    "rgba(245, 120, 40, 0.9)"
+  ];
+  const mpTotale = values.reduce((sum, value) => sum + value, 0);
+
+  if (mpTotale <= 0) {
+    Plotly.newPlot(
+      "mpPieChart",
+      [],
+      {
+        xaxis: { visible: false },
+        yaxis: { visible: false },
+        annotations: [
+          {
+            text: "Total mechanical power is zero",
+            showarrow: false,
+            x: 0.5,
+            y: 0.5,
+            xref: "paper",
+            yref: "paper",
+            font: { size: 18, color: "#555" }
+          }
+        ],
+        margin: { t: 40, r: 40, b: 40, l: 40 }
+      },
+      { responsive: true }
+    );
+    return;
+  }
+
+  const pie = {
+    type: "pie",
+    labels,
+    values,
+    sort: false,
+    direction: "clockwise",
+    textinfo: "percent",
+    textposition: "inside",
+    insidetextorientation: "horizontal",
+    hovertemplate: "%{label}<br>%{value:.2f} J/min<br>%{percent}<extra></extra>",
+    marker: {
+      colors,
+      line: { color: "white", width: 2 }
+    }
+  };
+
+  const layout = {
+    showlegend: true,
+    legend: {
+      orientation: "h",
+      x: 0.5,
+      xanchor: "center",
+      y: -0.08,
+      yanchor: "top",
+      font: { size: 16 }
+    },
+    margin: { t: 35, r: 40, b: 95, l: 40 }
+  };
+
+  Plotly.newPlot(
+    "mpPieChart",
+    [pie],
+    layout,
+    { responsive: true }
+  );
+}
+
+function disegnaGraficoVCV(PEEP, FRC, Vtot, Pplat, Ppeak, C_ml) {
+  const xMax = Math.max(Ppeak + 5, 10);
+  const yMax = Vtot * 1000 + Math.max(150, Vtot * 1000 * 0.15);
+
+  const elasticStatic = {
+    x: [0, PEEP, PEEP, 0],
+    y: [FRC * 1000, FRC * 1000, Vtot * 1000, Vtot * 1000],
+    fill: "toself",
+    type: "scatter",
+    mode: "lines",
+    name: "Static elastic component",
+    fillcolor: "rgba(42, 145, 70, 0.85)",
+    line: { color: "black", width: 1.5 }
+  };
+
+  const elasticDynamic = {
+    x: [PEEP, Pplat, PEEP],
+    y: [FRC * 1000, Vtot * 1000, Vtot * 1000],
+    fill: "toself",
+    type: "scatter",
+    mode: "lines",
+    name: "Dynamic elastic component",
+    fillcolor: "rgba(70, 130, 195, 0.85)",
+    line: { color: "black", width: 1.5 }
+  };
+
+  const resistive = {
+    x: [PEEP, PEEP + (Ppeak - Pplat), Ppeak, Pplat],
+    y: [FRC * 1000, FRC * 1000, Vtot * 1000, Vtot * 1000],
+    fill: "toself",
+    type: "scatter",
+    mode: "lines",
+    name: "Resistive component",
+    fillcolor: "rgba(245, 120, 40, 0.9)",
+    line: { color: "black", width: 1.5 }
+  };
+
+  const layout = {
+ 
+    xaxis: {
+      title: { text: "Pressure (cmH₂O)", standoff: 10,font: { size: 16 } },
+      range: [0, xMax],
+      zeroline: false
+    },
+
+    yaxis: {
+      title: { text: "Volume (mL)", standoff: 10, font: { size: 16 } },
+      range: [0, yMax],
+      zeroline: false
+    },
+
+    showlegend: true,
+    legend: {
+      orientation: "h",
+      x: 0.5,
+      xanchor: "center",
+      y: 1.15,
+      yanchor: "bottom",
+      font: { size: 16 }
+    },
+
+    margin: { t: 120, r: 40, b: 90, l: 80 },
+
+    shapes: [
+      {
+        type: "line",
+        x0: PEEP,
+        x1: PEEP,
+        y0: 0,
+        y1: Vtot * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: Pplat,
+        x1: Pplat,
+        y0: 0,
+        y1: Vtot * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: Ppeak,
+        x1: Ppeak,
+        y0: 0,
+        y1: Vtot * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: 0,
+        x1: Ppeak,
+        y0: FRC * 1000,
+        y1: FRC * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: 0,
+        x1: Ppeak,
+        y0: Vtot * 1000,
+        y1: Vtot * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: 0,
+        x1: PEEP,
+        y0: 0,
+        y1: PEEP * C_ml,
+        line: { color: "black", width: 1.5, dash: "dash" }
+      },
+	  {
+        type: "line",
+        x0: PEEP,
+        x1: Pplat,
+        y0: PEEP * C_ml,
+        y1: Pplat * C_ml,
+        line: { color: "black", width: 1.5, dash: "solid" }
+      }
+    ],
+
+    annotations: [
+      {
+        x: PEEP,
+        y: 0,
+        text: "<b>PEEP</b>",
+        showarrow: false,
+        xshift: 15,
+		yshift: 20,
+		textangle: -90,
+        font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: Pplat,
+        y: 0,
+        text: "<b>Pplat</b>",
+        showarrow: false,
+        xshift: 15,
+		yshift: 20,
+		textangle: -90,
+        font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: Ppeak,
+        y: 0,
+        text: "<b>Ppeak</b>",
+        showarrow: false,
+        xshift: 15,
+		yshift: 20,
+		textangle: -90,
+        font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: 0,
+        y: FRC * 1000,
+        text: "<b>EELV</b>",
+        showarrow: false,
+        xshift: 30,
+		yshift: -15,
+        font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: 0,
+        y: Vtot * 1000,
+        text: "<b>Vtot</b>",
+        showarrow: false,
+        xshift: 30,
+		yshift: 15,
+        font: { size: 16, color: "#0F4649" }
+      }
+    ]
+  };
+
+  Plotly.newPlot(
+    "pvChart",
+    [elasticStatic, elasticDynamic, resistive],
+    layout,
+    { responsive: true }
+  );
+}
+
+function disegnaGraficoPCV(PEEP, FRC, Vtot, Pplat, Pinsp, C_ml) {
+  const Ppeak = PEEP + Pinsp;
+  const xMax = Math.max(Ppeak + 5, 5);
+  const yMax = Vtot * 1000 + Math.max(150, Vtot * 1000 * 0.15);
+  const pinspArrowY = Math.max(35, Math.min(yMax * 0.25, Math.max(45, FRC * 1000 * 0.5)));
+  const dpArrowY = Math.min(yMax * 0.45, pinspArrowY + 55);
+
+  const elasticStatic = {
+    x: [0, PEEP, PEEP, 0],
+    y: [FRC * 1000, FRC * 1000, Vtot * 1000, Vtot * 1000],
+    fill: "toself",
+    type: "scatter",
+    mode: "lines",
+    name: "Static elastic component",
+    fillcolor: "rgba(42, 145, 70, 0.85)",
+    line: { color: "black", width: 1.5 }
+  };
+
+  const elasticDynamic = {
+    x: [PEEP, Pplat, PEEP],
+    y: [FRC * 1000, Vtot * 1000, Vtot * 1000],
+    fill: "toself",
+    type: "scatter",
+    mode: "lines",
+    name: "Dynamic elastic component",
+    fillcolor: "rgba(70, 130, 195, 0.85)",
+    line: { color: "black", width: 1.5 }
+  };
+
+  const resistive = {
+    x: [PEEP, Ppeak, Ppeak, Pplat],
+    y: [FRC * 1000, FRC * 1000, Vtot * 1000, Vtot * 1000],
+    fill: "toself",
+    type: "scatter",
+    mode: "lines",
+    name: "Resistive component",
+    fillcolor: "rgba(245, 120, 40, 0.9)",
+    line: { color: "black", width: 1.5 }
+  };
+
+  const layout = {
+	
+    xaxis: {
+      title: { text: "Pressure (cmH₂O)", standoff: 10, font: { size: 16 } },
+      range: [0, xMax],
+      zeroline: false
+    },
+
+    yaxis: {
+      title: { text: "Volume (mL)", standoff: 10, font: { size: 16 } },
+      range: [0, yMax],
+      zeroline: false
+    },
+
+    showlegend: true,
+    legend: {
+      orientation: "h",
+      x: 0.5,
+      xanchor: "center",
+      y: 1.15,
+      yanchor: "bottom",
+      font: { size: 16 }
+    },
+
+    margin: { t: 120, r: 40, b: 90, l: 80 },
+
+    shapes: [
+      {
+        type: "line",
+        x0: PEEP,
+        x1: PEEP,
+        y0: 0,
+        y1: Vtot * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: Pplat,
+        x1: Pplat,
+        y0: 0,
+        y1: Vtot * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: Ppeak,
+        x1: Ppeak,
+        y0: 0,
+        y1: Vtot * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: 0,
+        x1: Ppeak,
+        y0: FRC * 1000,
+        y1: FRC * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: 0,
+        x1: Ppeak,
+        y0: Vtot * 1000,
+        y1: Vtot * 1000,
+        line: { color: "#0F4649", width: 1.5, dash: "dash" }
+      },
+      {
+        type: "line",
+        x0: 0,
+        x1: PEEP,
+        y0: 0,
+        y1: PEEP * C_ml,
+        line: { color: "black", width: 1.5, dash: "dash" }
+      },
+	  {
+        type: "line",
+        x0: PEEP,
+        x1: Pplat,
+        y0: PEEP * C_ml,
+        y1: Pplat * C_ml,
+        line: { color: "black", width: 1.5, dash: "solid" }
+      }
+    ],
+
+    annotations: [
+      {
+        x: PEEP,
+        y: 0,
+        text: "<b>PEEP</b>",
+        showarrow: false,
+        xshift: 15,
+		yshift: 20,
+		textangle: -90,
+		font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: Pplat,
+        y: 0,
+        text: "<b>Pplat</b>",
+        showarrow: false,
+		xshift: -15,
+		yshift: 20,
+		textangle: -90,
+        font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: Pinsp + PEEP,
+        y: 0,
+        text: "<b>Ppeak</b>",
+        showarrow: false,
+        xshift: 15,
+		yshift: 20,
+		textangle: -90,
+		font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: PEEP,
+        y: pinspArrowY,
+        ax: Ppeak,
+        ay: pinspArrowY,
+        xref: "x",
+        yref: "y",
+        axref: "x",
+        ayref: "y",
+        text: "",
+        showarrow: true,
+        arrowhead: 3,
+        arrowsize: 1,
+        arrowwidth: 1.8,
+        arrowcolor: "#0F4649"
+      },
+      {
+        x: Ppeak,
+        y: pinspArrowY,
+        ax: PEEP,
+        ay: pinspArrowY,
+        xref: "x",
+        yref: "y",
+        axref: "x",
+        ayref: "y",
+        text: "",
+        showarrow: true,
+        arrowhead: 3,
+        arrowsize: 1,
+        arrowwidth: 1.8,
+        arrowcolor: "#0F4649"
+      },
+      {
+        x: (PEEP + Ppeak) / 2,
+        y: pinspArrowY,
+        xref: "x",
+        yref: "y",
+        text: "<b>Pinsp</b>",
+        showarrow: false,
+        yshift: -18,
+        font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: PEEP,
+        y: dpArrowY,
+        ax: Pplat,
+        ay: dpArrowY,
+        xref: "x",
+        yref: "y",
+        axref: "x",
+        ayref: "y",
+        text: "",
+        showarrow: true,
+        arrowhead: 3,
+        arrowsize: 1,
+        arrowwidth: 1.8,
+        arrowcolor: "#0F4649"
+      },
+      {
+        x: Pplat,
+        y: dpArrowY,
+        ax: PEEP,
+        ay: dpArrowY,
+        xref: "x",
+        yref: "y",
+        axref: "x",
+        ayref: "y",
+        text: "",
+        showarrow: true,
+        arrowhead: 3,
+        arrowsize: 1,
+        arrowwidth: 1.8,
+        arrowcolor: "#0F4649"
+      },
+      {
+        x: (PEEP + Pplat) / 2,
+        y: dpArrowY,
+        xref: "x",
+        yref: "y",
+        text: "<b>DP</b>",
+        showarrow: false,
+        yshift: 18,
+        font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: 0,
+        y: FRC * 1000,
+        text: "<b>EELV</b>",
+        showarrow: false,
+        xshift: 30,
+		yshift: -15,
+        font: { size: 16, color: "#0F4649" }
+      },
+      {
+        x: 0,
+        y: Vtot * 1000,
+        text: "<b>Vtot</b>",
+        showarrow: false,
+        xshift: 30,
+		yshift: 15,
+        font: { size: 16, color: "#0F4649" }
+      }
+    ]
+  };
+
+  Plotly.newPlot(
+    "pvChart",
+    [elasticStatic, elasticDynamic, resistive],
+    layout,
+    { responsive: true }
+  );
+}
+
+
+function collectInputRows() {
+  return Array.from(document.querySelectorAll("#inputGrid label")).map(label => {
+    const input = label.querySelector("input");
+    const labelText = label.querySelector(".label-text")?.textContent || label.textContent;
+
+    return {
+      label: labelText.replace(/\s+/g, " ").trim(),
+      value: input ? input.value : ""
+    };
+  });
+}
+
+function collectResultRows() {
+  return Array.from(document.querySelectorAll("#resultsGrid .result-box")).map(box => ({
+    label: box.querySelector(".result-title")?.textContent?.replace(/\s+/g, " ").trim() || "",
+    value: box.querySelector(".result-value")?.textContent?.replace(/\s+/g, " ").trim() || ""
+  }));
+}
+
+function escapeHTML(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function buildReportRows(rows) {
+  return rows.map(row => `
+      <tr>
+        <th>${escapeHTML(row.label)}</th>
+        <td>${escapeHTML(row.value)}</td>
+      </tr>
+    `).join("");
+}
+
+async function exportChartImage(chartId, width, height) {
+  const chart = document.getElementById(chartId);
+
+  if (!chart || typeof Plotly === "undefined" || typeof Plotly.toImage !== "function") {
+    throw new Error("Chart export is not available.");
+  }
+
+  return Plotly.toImage(chart, {
+    format: "png",
+    width,
+    height,
+    scale: 2
+  });
+}
+
+function buildReportHTML(reportData) {
+  const inputRows = buildReportRows(reportData.inputs);
+  const resultRows = buildReportRows(reportData.results);
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mechanical Power Report</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  color: #1f2f30;
+  margin: 0;
+  background: #f4efe7;
+}
+.report-container {
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 28px;
+}
+.report-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 18px;
+}
+button {
+  background: #0F4649;
+  color: white;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-size: 15px;
+  cursor: pointer;
+}
+h1, h2 {
+  color: #0F4649;
+}
+.report-section {
+  background: white;
+  border-radius: 10px;
+  padding: 22px;
+  margin-bottom: 20px;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+}
+.meta {
+  color: #555;
+  line-height: 1.5;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th, td {
+  border-bottom: 1px solid #dde5e5;
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  width: 58%;
+  color: #0F4649;
+}
+.chart-image {
+  display: block;
+  width: 100%;
+  max-width: 980px;
+  margin: 8px auto 0;
+  border: 1px solid #dde5e5;
+}
+.report-credits {
+  text-align: center;
+  color: #555;
+  line-height: 1.45;
+}
+.report-credits p {
+  margin: 8px 0;
+}
+@media print {
+  body {
+    background: white;
+  }
+  .report-container {
+    padding: 0;
+  }
+  .report-toolbar {
+    display: none;
+  }
+  .report-section {
+    box-shadow: none;
+    border-radius: 0;
+    page-break-inside: avoid;
+  }
+}
+</style>
+</head>
+<body>
+  <div class="report-container">
+    <div class="report-toolbar">
+      <button onclick="window.print()">Print / save PDF</button>
+    </div>
+
+    <div class="report-section">
+      <h1>Mechanical Power Report</h1>
+      <div class="meta">
+        <div><strong>Ventilation mode:</strong> ${escapeHTML(reportData.mode)}</div>
+        <div><strong>Generated:</strong> ${escapeHTML(reportData.generatedAt)}</div>
+      </div>
+    </div>
+
+    <div class="report-section">
+      <h2>Input Parameters</h2>
+      <table>
+        <tbody>${inputRows}</tbody>
+      </table>
+    </div>
+
+    <div class="report-section">
+      <h2>Results</h2>
+      <table>
+        <tbody>${resultRows}</tbody>
+      </table>
+    </div>
+
+    <div class="report-section">
+      <h2>Pressure-volume Representation</h2>
+      <img class="chart-image" src="${reportData.pvImage}" alt="Pressure-volume representation">
+    </div>
+
+    <div class="report-section">
+      <h2>Mechanical Power Components</h2>
+      <img class="chart-image" src="${reportData.pieImage}" alt="Mechanical power components pie chart">
+    </div>
+
+    <div class="report-section report-credits">
+      <h2>Credits</h2>
+      <p>Mechanical Power Calculator</p>
+      <p>Developed by <strong>Andrea Formaggio [1,2], Mara Terzini [1,2], Alberto L. Audenino [1,2], Francesca Collino [3]</strong></p>
+      <p>
+        [1] Department of Mechanical and Aerospace Engineering, Politecnico di Torino, Turin (Italy) <br>
+        [2] Polito<sup>BIO</sup>Med Lab, Politecnico di Torino, Turin (Italy) <br>
+        [3] Department of Surgical Sciences, University of Turin, Turin (Italy)
+      </p>
+      <p>Version 1.0 – June 2026</p>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+async function generateReport() {
+  const reportButton = document.getElementById("reportButton");
+  const reportWindow = window.open("", "_blank");
+
+  if (!reportWindow) {
+    alert("Please allow pop-ups to generate the report.");
+    return;
+  }
+
+  const originalText = reportButton.innerHTML;
+  reportButton.disabled = true;
+  reportButton.innerHTML = "Generating report...";
+
+  reportWindow.document.open();
+  reportWindow.document.write("<!DOCTYPE html><html><head><title>Mechanical Power Report</title></head><body><p>Generating report...</p></body></html>");
+  reportWindow.document.close();
+
+  try {
+    const calculationOk = calcola();
+
+    if (calculationOk === false) {
+      reportWindow.close();
+      return;
+    }
+
+    await new Promise(resolve => requestAnimationFrame(resolve));
+
+    const reportData = {
+      mode: document.getElementById("inputSubtitle").textContent.replace(/\s+/g, " ").trim(),
+      generatedAt: new Date().toLocaleString(),
+      inputs: collectInputRows(),
+      results: collectResultRows(),
+      pvImage: await exportChartImage("pvChart", 1100, 620),
+      pieImage: await exportChartImage("mpPieChart", 900, 460)
+    };
+
+    reportWindow.document.open();
+    reportWindow.document.write(buildReportHTML(reportData));
+    reportWindow.document.close();
+    reportWindow.focus();
+  } catch (error) {
+    reportWindow.document.open();
+    reportWindow.document.write(`<!DOCTYPE html><html><head><title>Report error</title></head><body><p>Report generation failed: ${escapeHTML(error.message)}</p></body></html>`);
+    reportWindow.document.close();
+  } finally {
+    reportButton.disabled = false;
+    reportButton.innerHTML = originalText;
+  }
+}
+
+renderMode();
+calcola();
+</script>
+
+</body>
+</html>
